@@ -161,7 +161,8 @@
                             target.options.kind === 'MySql' ||
                             target.options.kind === 'Postgres' ||
                             target.options.kind === 'Kubernetes' ||
-                            target.options.kind === 'Redis'}
+                            target.options.kind === 'Redis' ||
+                            target.options.kind === 'RabbitMq'}
                             <Loadable promise={api.getUsers()}>
                                 {#snippet children(users)}
                                     <FormGroup floating label="Select a user">
@@ -197,6 +198,10 @@
                                     : target.options.kind === TargetKind.Redis
                                       ? target.options.database?.toString()
                                       : undefined}
+                                targetVhost={target.options.kind ===
+                                TargetKind.RabbitMq
+                                    ? target.options.defaultVhost
+                                    : undefined}
                             />
                         {/key}
                     </ModalBody>
@@ -234,6 +239,9 @@
                             {/if}
                             {#if target.options.kind === 'Redis'}
                                 Redis target
+                            {/if}
+                            {#if target.options.kind === 'RabbitMq'}
+                                RabbitMQ target
                             {/if}
                         </div>
                         <ManagedObjectStatus
@@ -633,6 +641,75 @@
                             </Section>
                         {/if}
 
+                        {#if target.options.kind === 'RabbitMq'}
+                            <Section title="Connection" id="connection">
+                                <div class="row">
+                                    <div class="col-8">
+                                        <FormGroup floating label="Target host">
+                                            <input
+                                                class="form-control"
+                                                bind:value={target.options.host}
+                                            >
+                                        </FormGroup>
+                                    </div>
+                                    <div class="col-4">
+                                        <FormGroup floating label="Target port">
+                                            <input
+                                                class="form-control"
+                                                type="number"
+                                                bind:value={target.options.port}
+                                                min="1"
+                                                max="65535"
+                                                step="1"
+                                            >
+                                        </FormGroup>
+                                    </div>
+                                </div>
+
+                                <FormGroup
+                                    floating
+                                    label="Default virtual host (optional)"
+                                >
+                                    <input
+                                        class="form-control"
+                                        bind:value={target.options.defaultVhost}
+                                        placeholder="/"
+                                    >
+                                    <small class="form-text text-muted">
+                                        Used only for the connection examples
+                                        shown to users - the virtual host the
+                                        client actually requests on connecting
+                                        is always forwarded to the target as-is.
+                                    </small>
+                                </FormGroup>
+
+                                <TlsConfiguration
+                                    bind:value={target.options.tls}
+                                />
+                            </Section>
+
+                            <Section title="Authentication" id="authentication">
+                                <FormGroup floating label="Username">
+                                    <input
+                                        class="form-control"
+                                        bind:value={target.options.username}
+                                    >
+                                </FormGroup>
+
+                                {#if target.options.auth.kind === 'Password'}
+                                    <FormGroup floating label="Password">
+                                        <input
+                                            class="form-control"
+                                            type="password"
+                                            autocomplete="off"
+                                            bind:value={target.options.auth
+                                                .password}
+                                        >
+                                    </FormGroup>
+                                {/if}
+                            </Section>
+                        {/if}
+
                         {#if target.options.kind === 'Kubernetes'}
                             <TargetKubernetesOptions
                                 id={target.id}
@@ -769,6 +846,26 @@
                         {/if}
 
                         {#if target.options.kind === 'Redis'}
+                            <Section id="advanced" title="Advanced">
+                                <FormGroup floating label="Idle timeout">
+                                    <input
+                                        class="form-control"
+                                        type="text"
+                                        placeholder="10m"
+                                        bind:value={target.options.idleTimeout}
+                                        title="Human-readable duration (e.g., '30m', '1h', '2h30m'). Default: 10m"
+                                    >
+                                    <small class="form-text text-muted">
+                                        How long an authenticated session can
+                                        remain idle before requiring
+                                        re-authentication. Examples: 30m, 1h,
+                                        2h30m. Leave empty for default (10m).
+                                    </small>
+                                </FormGroup>
+                            </Section>
+                        {/if}
+
+                        {#if target.options.kind === 'RabbitMq'}
                             <Section id="advanced" title="Advanced">
                                 <FormGroup floating label="Idle timeout">
                                     <input

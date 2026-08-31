@@ -100,6 +100,10 @@ pub(crate) struct UnattendedSetupArgs {
     #[clap(long)]
     pub(crate) redis_port: Option<u16>,
 
+    /// Enable RabbitMQ and set port
+    #[clap(long)]
+    pub(crate) rabbitmq_port: Option<u16>,
+
     /// Enable session recording
     #[clap(long)]
     pub(crate) record_sessions: bool,

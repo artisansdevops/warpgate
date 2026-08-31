@@ -14,7 +14,8 @@ use warpgate_tls::{
 
 use super::defaults::{
     _default_empty_string, _default_empty_vec, _default_mysql_port,
-    _default_postgres_idle_timeout_str, _default_postgres_port, _default_rdp_port,
+    _default_postgres_idle_timeout_str, _default_postgres_port, _default_rabbitmq_port,
+    _default_rabbitmq_username, _default_rdp_port,
     _default_redis_port, _default_ssh_ca_mount, _default_ssh_port, _default_username,
     _default_vnc_port,
 };
@@ -526,6 +527,48 @@ pub struct TargetRedisOptions {
     pub iam_region: Option<String>,
 }
 
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Union, JsonSchema)]
+#[serde(tag = "kind")]
+#[oai(discriminator_name = "kind", one_of)]
+pub enum RabbitMqTargetAuth {
+    #[serde(rename = "password")]
+    Password(DatabaseTargetPasswordAuth),
+}
+
+impl Default for RabbitMqTargetAuth {
+    fn default() -> Self {
+        Self::Password(DatabaseTargetPasswordAuth::default())
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Object, JsonSchema)]
+pub struct TargetRabbitMqOptions {
+    #[serde(default = "_default_empty_string")]
+    pub host: String,
+
+    #[serde(default = "_default_rabbitmq_port")]
+    pub port: u16,
+
+    #[serde(default = "_default_rabbitmq_username")]
+    pub username: String,
+
+    #[serde(default)]
+    pub auth: RabbitMqTargetAuth,
+
+    #[serde(default)]
+    pub tls: Tls,
+
+    /// Virtual host used purely for connection examples shown to the user - the
+    /// client's own `Connection.Open` virtual-host is always forwarded to the
+    /// target as-is, same as `default_database_name` on the SQL targets does not
+    /// restrict which database a client may select.
+    #[serde(default)]
+    pub default_vhost: Option<String>,
+
+    #[serde(default)]
+    pub idle_timeout: Option<String>,
+}
+
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Object, JsonSchema)]
 pub struct TargetVncOptions {
     #[serde(default = "_default_empty_string")]
@@ -794,6 +837,8 @@ pub enum TargetOptions {
     Rdp(TargetRdpOptions),
     #[serde(rename = "redis")]
     Redis(TargetRedisOptions),
+    #[serde(rename = "rabbitmq")]
+    RabbitMq(TargetRabbitMqOptions),
 }
 
 impl TargetOptions {
@@ -803,7 +848,8 @@ impl TargetOptions {
             | Self::Kubernetes(TargetKubernetesOptions { tls, .. })
             | Self::MySql(TargetMySqlOptions { tls, .. })
             | Self::Postgres(TargetPostgresOptions { tls, .. })
-            | Self::Redis(TargetRedisOptions { tls, .. }) => Some(tls),
+            | Self::Redis(TargetRedisOptions { tls, .. })
+            | Self::RabbitMq(TargetRabbitMqOptions { tls, .. }) => Some(tls),
             Self::Ssh(_) | Self::Rdp(_) | Self::Vnc(_) => None,
         }
     }
@@ -837,7 +883,7 @@ impl TargetOptions {
                     options.tls_security = RdpTlsSecurity::Tls12;
                 }
             }
-            Self::Vnc(_) | Self::Redis(_) => {}
+            Self::Vnc(_) | Self::Redis(_) | Self::RabbitMq(_) => {}
         }
         self
     }
@@ -861,6 +907,7 @@ impl TargetOptions {
             Self::Vnc(_) => Protocol::Vnc,
             Self::Rdp(_) => Protocol::Rdp,
             Self::Redis(_) => Protocol::Redis,
+            Self::RabbitMq(_) => Protocol::RabbitMq,
         }
     }
 
@@ -973,6 +1020,14 @@ impl TargetSecrets for TargetRdpOptions {
     }
 }
 
+impl TargetSecrets for TargetRabbitMqOptions {
+    fn secrets_mut(&mut self) -> Vec<&mut MaybeSecretRef> {
+        match &mut self.auth {
+            RabbitMqTargetAuth::Password(auth) => vec![&mut auth.password],
+        }
+    }
+}
+
 impl TargetSecrets for TargetRedisOptions {
     fn secrets_mut(&mut self) -> Vec<&mut MaybeSecretRef> {
         match &mut self.auth {
@@ -993,6 +1048,7 @@ impl TargetSecrets for TargetOptions {
             Self::Vnc(o) => o.secrets_mut(),
             Self::Rdp(o) => o.secrets_mut(),
             Self::Redis(o) => o.secrets_mut(),
+            Self::RabbitMq(o) => o.secrets_mut(),
         }
     }
 }
@@ -1277,6 +1333,7 @@ mod tests {
             Protocol::Vnc => options("vnc", json!({"host": "h"})),
             Protocol::Rdp => options("rdp", json!({"host": "h"})),
             Protocol::Redis => options("redis", json!({"host": "h"})),
+            Protocol::RabbitMq => options("rabbitmq", json!({"host": "h"})),
         }
     }
 

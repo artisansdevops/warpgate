@@ -16,7 +16,7 @@ use warpgate_common::helpers::fs::{secure_directory, secure_file};
 use warpgate_common::version::{repository_file_url, warpgate_version};
 use warpgate_common::{
     GlobalParams, HttpConfig, KubernetesConfig, ListenEndpoint, MySqlConfig, PostgresConfig,
-    RdpConfig, RedisConfig, RoleId, Secret, SshConfig, SshHostKeyVerificationMode, VncConfig,
+    RabbitMqConfig, RdpConfig, RedisConfig, RoleId, Secret, SshConfig, SshHostKeyVerificationMode, VncConfig,
     WarpgateConfig, WarpgateConfigStore,
 };
 use warpgate_core::consts::{BUILTIN_ADMIN_ROLE_NAME, BUILTIN_ADMIN_USERNAME};
@@ -98,6 +98,7 @@ struct Answers {
     vnc: Listener,
     rdp: Listener,
     redis: Listener,
+    rabbitmq: Listener,
     host_key_verification: SshHostKeyVerificationMode,
     record_sessions: bool,
     admin_password: Secret<String>,
@@ -124,6 +125,7 @@ impl Answers {
             vnc: listener(args.vnc_port, VncConfig::default().listen),
             rdp: listener(args.rdp_port, RdpConfig::default().listen),
             redis: listener(args.redis_port, RedisConfig::default().listen),
+            rabbitmq: listener(args.rabbitmq_port, RabbitMqConfig::default().listen),
             host_key_verification: args.host_key_verification,
             record_sessions: args.record_sessions,
             admin_password: args.admin_password(),
@@ -189,6 +191,10 @@ impl Answers {
         // since it has no in-protocol STARTTLS and most self-hosted Redis
         // deployments run without TLS.
         let redis = prompt_listener(&theme, "Redis", RedisConfig::default().listen, false)?;
+        // RabbitMQ listens in plaintext by default, like Redis: AMQP clients
+        // usually connect without TLS to self-hosted brokers.
+        let rabbitmq =
+            prompt_listener(&theme, "RabbitMQ", RabbitMqConfig::default().listen, false)?;
 
         let record_sessions = dialoguer::Confirm::with_theme(&theme)
             .default(true)
@@ -212,6 +218,7 @@ impl Answers {
             vnc,
             rdp,
             redis,
+            rabbitmq,
             host_key_verification: SshHostKeyVerificationMode::default(),
             record_sessions,
             admin_password,
@@ -253,6 +260,11 @@ impl Answers {
                 &self.redis,
                 &mut store.redis.enable,
                 &mut store.redis.listen,
+            ),
+            (
+                &self.rabbitmq,
+                &mut store.rabbitmq.enable,
+                &mut store.rabbitmq.listen,
             ),
         ] {
             *enable = listener.enable;
