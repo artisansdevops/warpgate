@@ -6,17 +6,17 @@ use std::sync::Arc;
 use pgwire::messages::{DecodeContext, PgWireBackendMessage, ProtocolVersion};
 use rsasl::config::SASLConfig;
 use rsasl::prelude::{Mechname, SASLClient};
-use tokio::net::TcpStream;
 use tracing::{debug, info, warn};
 use warpgate_common::{SecretResolver, TargetPostgresOptions, WarpgateError};
-use warpgate_core::{AdmittedTarget, DATABASE_TARGET_CONNECT_TIMEOUT};
+use warpgate_core::{AdmittedTarget, DATABASE_TARGET_CONNECT_TIMEOUT, Services};
 use warpgate_tls::{ClientTlsStream, TlsCryptoLevel, TlsMode};
+use warpgate_tunnel_client::BoxedStream;
 
 use crate::error::PostgresError;
 use crate::stream::{PgWireGenericBackendMessage, PostgresEncode, PostgresStream};
 
 pub struct PostgresClient {
-    pub stream: PostgresStream<TcpStream, ClientTlsStream<TcpStream>>,
+    pub stream: PostgresStream<BoxedStream, ClientTlsStream<BoxedStream>>,
     decode_context: DecodeContext,
 }
 
@@ -55,12 +55,12 @@ impl PostgresClient {
     pub async fn connect(
         admitted: AdmittedTarget<TargetPostgresOptions>,
         options: ConnectionOptions,
-        secrets: &dyn SecretResolver,
+        services: &Services,
         aws_crypto_level: TlsCryptoLevel,
     ) -> Result<Self, PostgresError> {
         tokio::time::timeout(
             DATABASE_TARGET_CONNECT_TIMEOUT,
-            Self::connect_unbounded(admitted, options, secrets, aws_crypto_level),
+            Self::connect_unbounded(admitted, options, services, aws_crypto_level),
         )
         .await
         .map_err(|_| std::io::Error::from(std::io::ErrorKind::TimedOut))?
@@ -69,12 +69,21 @@ impl PostgresClient {
     async fn connect_unbounded(
         admitted: AdmittedTarget<TargetPostgresOptions>,
         options: ConnectionOptions,
-        secrets: &dyn SecretResolver,
+        services: &Services,
         aws_crypto_level: TlsCryptoLevel,
     ) -> Result<Self, PostgresError> {
+        let secrets: &dyn SecretResolver = &*services.secret_backends;
         let target = admitted.specific_target().options().clone();
-        let stream = TcpStream::connect((target.host.clone(), target.port)).await?;
-        stream.set_nodelay(true)?;
+        // Directly, or through the target's `connect_via` tunnel
+        let stream = warpgate_tunnel_client::dial_target(
+            &target.host,
+            target.port,
+            target.connect_via.as_ref(),
+            services,
+            Some(&admitted.user_info().username),
+        )
+        .await
+        .map_err(WarpgateError::from)?;
 
         let mut stream = PostgresStream::new(stream);
         let mut ctx = DecodeContext::new(options.protocol_version);
@@ -227,7 +236,7 @@ impl PostgresClient {
     }
 
     async fn run_sasl_auth(
-        stream: &mut PostgresStream<TcpStream, ClientTlsStream<TcpStream>>,
+        stream: &mut PostgresStream<BoxedStream, ClientTlsStream<BoxedStream>>,
         mechanisms: Vec<String>,
         username: &str,
         password: &str,

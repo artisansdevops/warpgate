@@ -138,6 +138,34 @@ fn upstream_impersonation_headers(
     Ok(headers)
 }
 
+/// The `Impersonate-*` headers for a request Warpgate itself makes to the
+/// cluster on behalf of `username`, such as a `connect_via` port-forward.
+/// Applies the target's impersonation mode exactly as for a proxied request,
+/// except that there are no client-supplied headers to forward.
+pub async fn impersonation_headers_for_tunnel(
+    services: &Services,
+    mode: KubernetesImpersonation,
+    username: Option<&str>,
+) -> Result<http::HeaderMap, WarpgateError> {
+    if matches!(
+        mode,
+        KubernetesImpersonation::Off | KubernetesImpersonation::AllowAll
+    ) {
+        return Ok(http::HeaderMap::new());
+    }
+    let username = username.ok_or_else(|| {
+        WarpgateError::InconsistentState(
+            "Kubernetes impersonation needs the connecting user, but none is known".into(),
+        )
+    })?;
+    let user = warpgate_db_entities::User::Entity::find_by_username(username)
+        .one(&services.db)
+        .await?
+        .ok_or_else(|| WarpgateError::UserNotFound(username.into()))?;
+    let groups = impersonated_groups(services, mode, user.id).await?;
+    upstream_impersonation_headers(mode, &http::HeaderMap::new(), username, &groups)
+}
+
 /// One entry per header name, repeated values comma-joined: the form headers
 /// take in a recording and in an audit event.
 fn combined_header_values<C: FromIterator<(String, String)>>(headers: &http::HeaderMap) -> C {

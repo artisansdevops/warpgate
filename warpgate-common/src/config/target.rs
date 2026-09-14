@@ -414,6 +414,15 @@ pub struct TargetMySqlOptions {
 
     #[serde(default)]
     pub default_database_name: Option<String>,
+
+    // When set, `host`/`port` are only used as the TLS server name and the
+    // actual connection is a tunnel through another target (Kubernetes
+    // port-forward, or SSH `direct-tcpip`). Kept as a plain comment, not a
+    // doc comment: poem-openapi wraps a documented `Union` field in `allOf`,
+    // which the TS generator can't turn into a valid `extends` (see the
+    // same note on `TargetRdpOptions::tls_security`).
+    #[serde(default)]
+    pub connect_via: Option<ConnectVia>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone, Copy, PartialEq, Eq, Default, Enum, JsonSchema)]
@@ -454,6 +463,15 @@ pub struct TargetPostgresOptions {
 
     #[serde(default)]
     pub protocol_version: PostgresProtocolVersion,
+
+    // When set, `host`/`port` are only used as the TLS server name and the
+    // actual connection is a tunnel through another target (Kubernetes
+    // port-forward, or SSH `direct-tcpip`). Kept as a plain comment, not a
+    // doc comment: poem-openapi wraps a documented `Union` field in `allOf`,
+    // which the TS generator can't turn into a valid `extends` (see the
+    // same note on `TargetRdpOptions::tls_security`).
+    #[serde(default)]
+    pub connect_via: Option<ConnectVia>,
 }
 
 /// Which AWS service to sign the IAM auth token for. Redis has no RDS
@@ -524,6 +542,15 @@ pub struct TargetRedisOptions {
     /// embed a parseable region, so it must be given explicitly here.
     #[serde(default)]
     pub iam_region: Option<String>,
+
+    // When set, `host`/`port` are only used as the TLS server name and the
+    // actual connection is a tunnel through another target (Kubernetes
+    // port-forward, or SSH `direct-tcpip`). Kept as a plain comment, not a
+    // doc comment: poem-openapi wraps a documented `Union` field in `allOf`,
+    // which the TS generator can't turn into a valid `extends` (see the
+    // same note on `TargetRdpOptions::tls_security`).
+    #[serde(default)]
+    pub connect_via: Option<ConnectVia>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Union, JsonSchema)]
@@ -566,6 +593,52 @@ pub struct TargetRabbitMqOptions {
 
     #[serde(default)]
     pub idle_timeout: Option<String>,
+
+    // When set, `host`/`port` are only used as the TLS server name and the
+    // actual connection is a tunnel through another target (Kubernetes
+    // port-forward, or SSH `direct-tcpip`). Kept as a plain comment, not a
+    // doc comment: poem-openapi wraps a documented `Union` field in `allOf`,
+    // which the TS generator can't turn into a valid `extends` (see the
+    // same note on `TargetRdpOptions::tls_security`).
+    #[serde(default)]
+    pub connect_via: Option<ConnectVia>,
+}
+
+/// A raw byte-relay target for protocols with no dedicated Warpgate support
+/// (arbitrary databases, message brokers, custom application protocols). No
+/// application-level auth: whatever the protocol running over the connection
+/// does for authentication happens end-to-end between the client and the
+/// backend, opaque to Warpgate.
+///
+/// Unlike every other protocol, raw TCP has no in-band way to select which
+/// target a connection is for (no AUTH selector like Redis, no username
+/// scheme like MySQL/Postgres) - so each `Tcp` target binds its own dedicated
+/// listen address rather than sharing one listener with other `Tcp` targets.
+/// Adding or editing a target's listen address currently requires a Warpgate
+/// restart to take effect.
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Object, JsonSchema)]
+pub struct TargetTcpOptions {
+    /// Used only as the TLS server name when `tls` is enabled and `connect_via`
+    /// is unset; otherwise purely descriptive.
+    #[serde(default = "_default_empty_string")]
+    pub host: String,
+
+    pub port: u16,
+
+    #[serde(default)]
+    pub tls: Tls,
+
+    #[serde(default)]
+    pub connect_via: Option<ConnectVia>,
+
+    #[serde(default = "_default_tcp_listen_address")]
+    pub listen_address: String,
+
+    pub listen_port: u16,
+}
+
+fn _default_tcp_listen_address() -> String {
+    "0.0.0.0".to_owned()
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Object, JsonSchema)]
@@ -709,6 +782,50 @@ impl Default for RdpTargetAuth {
     }
 }
 
+/// Reaches a backend by port-forwarding through another (`Kubernetes`-kind)
+/// target's cluster API connection, resolving `service`/`port` to a live
+/// backing pod at dial time — like `kubectl port-forward svc/x` does
+/// client-side — instead of requiring Warpgate to have direct network
+/// reachability to the backend.
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Object, JsonSchema)]
+pub struct KubernetesTunnelOptions {
+    /// The id of the `Kubernetes`-kind target whose cluster URL, auth and
+    /// impersonation settings are reused to open the port-forward.
+    #[schemars(with = "String")]
+    pub kubernetes_target_id: TargetId,
+    pub namespace: String,
+    pub service: String,
+    pub port: u16,
+}
+
+/// Reaches a backend by opening an SSH `direct-tcpip` channel (the same
+/// primitive `ssh -L` uses) through another (`Ssh`-kind) target's connection
+/// — including through that target's own `jump_host` chain, if it has one —
+/// instead of requiring Warpgate to have direct network reachability to the
+/// backend. `host`/`port` are resolved from the SSH target's side, e.g. a
+/// service bound to `127.0.0.1` on a VM only reachable by SSHing into it.
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Object, JsonSchema)]
+pub struct SshTunnelOptions {
+    /// The id of the `Ssh`-kind target whose host/auth (and jump chain, if
+    /// any) are reused to open the tunnel.
+    #[schemars(with = "String")]
+    pub ssh_target_id: TargetId,
+    pub host: String,
+    pub port: u16,
+}
+
+/// Where a target's `connect_via` reaches its backend through another
+/// target's connection, instead of a direct TCP connection.
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Union, JsonSchema)]
+#[serde(tag = "kind")]
+#[oai(discriminator_name = "kind", one_of)]
+pub enum ConnectVia {
+    #[serde(rename = "kubernetes")]
+    Kubernetes(KubernetesTunnelOptions),
+    #[serde(rename = "ssh")]
+    Ssh(SshTunnelOptions),
+}
+
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Object, JsonSchema)]
 pub struct TargetKubernetesOptions {
     #[serde(default = "_default_empty_string")]
@@ -838,6 +955,8 @@ pub enum TargetOptions {
     Redis(TargetRedisOptions),
     #[serde(rename = "rabbitmq")]
     RabbitMq(TargetRabbitMqOptions),
+    #[serde(rename = "tcp")]
+    Tcp(TargetTcpOptions),
 }
 
 impl TargetOptions {
@@ -848,7 +967,8 @@ impl TargetOptions {
             | Self::MySql(TargetMySqlOptions { tls, .. })
             | Self::Postgres(TargetPostgresOptions { tls, .. })
             | Self::Redis(TargetRedisOptions { tls, .. })
-            | Self::RabbitMq(TargetRabbitMqOptions { tls, .. }) => Some(tls),
+            | Self::RabbitMq(TargetRabbitMqOptions { tls, .. })
+            | Self::Tcp(TargetTcpOptions { tls, .. }) => Some(tls),
             Self::Ssh(_) | Self::Rdp(_) | Self::Vnc(_) => None,
         }
     }
@@ -882,7 +1002,7 @@ impl TargetOptions {
                     options.tls_security = RdpTlsSecurity::Tls12;
                 }
             }
-            Self::Vnc(_) | Self::Redis(_) | Self::RabbitMq(_) => {}
+            Self::Vnc(_) | Self::Redis(_) | Self::RabbitMq(_) | Self::Tcp(_) => {}
         }
         self
     }
@@ -907,6 +1027,7 @@ impl TargetOptions {
             Self::Rdp(_) => Protocol::Rdp,
             Self::Redis(_) => Protocol::Redis,
             Self::RabbitMq(_) => Protocol::RabbitMq,
+            Self::Tcp(_) => Protocol::Tcp,
         }
     }
 
@@ -1048,6 +1169,8 @@ impl TargetSecrets for TargetOptions {
             Self::Rdp(o) => o.secrets_mut(),
             Self::Redis(o) => o.secrets_mut(),
             Self::RabbitMq(o) => o.secrets_mut(),
+            // A raw relay carries no credential of its own
+            Self::Tcp(_) => vec![],
         }
     }
 }
@@ -1333,6 +1456,7 @@ mod tests {
             Protocol::Rdp => options("rdp", json!({"host": "h"})),
             Protocol::Redis => options("redis", json!({"host": "h"})),
             Protocol::RabbitMq => options("rabbitmq", json!({"host": "h"})),
+            Protocol::Tcp => options("tcp", json!({"host": "h", "port": 1, "listen_port": 2})),
         }
     }
 

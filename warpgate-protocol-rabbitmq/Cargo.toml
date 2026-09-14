@@ -24,6 +24,7 @@ warpgate-common = { path = "../warpgate-common", default-features = false }
 warpgate-common-http = { path = "../warpgate-common-http", default-features = false }
 warpgate-core = { path = "../warpgate-core", default-features = false }
 warpgate-tls = { path = "../warpgate-tls", default-features = false }
+warpgate-tunnel-client = { path = "../warpgate-tunnel-client", default-features = false }
 
 [dev-dependencies]
 async-trait.workspace = true

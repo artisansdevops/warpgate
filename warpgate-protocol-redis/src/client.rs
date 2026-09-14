@@ -4,29 +4,28 @@ use bytes::Bytes;
 use futures::{SinkExt, StreamExt};
 use redis_protocol::codec::Resp3;
 use redis_protocol::resp3::types::BytesFrame;
-use tokio::net::TcpStream;
 use tokio_util::codec::Framed;
 use tracing::info;
 use warpgate_common::{
     RedisIamAuthService, RedisTargetAuth, SecretResolver, TargetRedisOptions, WarpgateError,
 };
 use warpgate_tls::{ClientTlsStream, MaybeTlsStream, TlsMode};
+use warpgate_tunnel_client::BoxedStream;
 
 use crate::error::RedisError;
 
 pub struct RedisClient {
-    framed: Framed<MaybeTlsStream<TcpStream, ClientTlsStream<TcpStream>>, Resp3>,
+    framed: Framed<MaybeTlsStream<BoxedStream, ClientTlsStream<BoxedStream>>, Resp3>,
 }
 
 impl RedisClient {
     pub async fn connect(
         target: &TargetRedisOptions,
         secrets: &dyn SecretResolver,
+        transport: BoxedStream,
     ) -> Result<Self, RedisError> {
-        let tcp = TcpStream::connect((target.host.clone(), target.port)).await?;
-        tcp.set_nodelay(true)?;
-
-        let mut stream = MaybeTlsStream::<TcpStream, ClientTlsStream<TcpStream>>::new(tcp);
+        let mut stream =
+            MaybeTlsStream::<BoxedStream, ClientTlsStream<BoxedStream>>::new(transport);
 
         if target.tls.mode != TlsMode::Disabled {
             let client_config = Arc::new(target.tls.client_config()?);
@@ -122,7 +121,7 @@ impl RedisClient {
 }
 
 async fn expect_ok(
-    framed: &mut Framed<MaybeTlsStream<TcpStream, ClientTlsStream<TcpStream>>, Resp3>,
+    framed: &mut Framed<MaybeTlsStream<BoxedStream, ClientTlsStream<BoxedStream>>, Resp3>,
     command: &str,
 ) -> Result<(), RedisError> {
     match framed.next().await {

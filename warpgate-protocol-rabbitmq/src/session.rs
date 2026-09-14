@@ -11,7 +11,7 @@ use tokio::time;
 use tracing::{info, info_span, warn};
 use url::Url;
 use warpgate_common::auth::AuthSelector;
-use warpgate_common::{Protocol, Secret, TargetRabbitMqOptions, UserSessionId};
+use warpgate_common::{Protocol, Secret, TargetRabbitMqOptions, UserSessionId, WarpgateError};
 use warpgate_common_http::ext::construct_external_url;
 use warpgate_core::{
     AdmittedTarget, ApprovedTarget, AuthOkPermit, DbAuthTransport, Services, WarpgateServerHandle,
@@ -233,13 +233,29 @@ impl<S: AsyncRead + AsyncWrite + Send + Unpin> RabbitMqSession<S> {
         };
         let vhost = open.virtual_host.as_str().to_owned();
 
-        let mut client = match RabbitMqClient::connect(
-            &options,
-            &vhost,
-            &*self.services.secret_backends,
+        // Directly, or through the target's `connect_via` tunnel
+        let transport = warpgate_tunnel_client::dial_target(
+            &options.host,
+            options.port,
+            options.connect_via.as_ref(),
+            &self.services,
+            Some(&admitted.user_info().username),
         )
         .await
-        {
+        .map_err(WarpgateError::from);
+        let connected = match transport {
+            Ok(transport) => {
+                RabbitMqClient::connect(
+                    &options,
+                    &vhost,
+                    &*self.services.secret_backends,
+                    transport,
+                )
+                .await
+            }
+            Err(error) => Err(error.into()),
+        };
+        let mut client = match connected {
             Err(error) => {
                 self.send_close(541, "INTERNAL_ERROR - Warpgate target connection failed")
                     .await?;

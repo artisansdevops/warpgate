@@ -2661,7 +2661,8 @@
           "Vnc",
           "Rdp",
           "Redis",
-          "RabbitMq"
+          "RabbitMq",
+          "Tcp"
         ]
       },
       "TargetSnapshot": {

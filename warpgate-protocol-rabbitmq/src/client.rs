@@ -4,17 +4,17 @@ use amq_protocol::frame::AMQPFrame;
 use amq_protocol::protocol::AMQPClass;
 use amq_protocol::protocol::connection::{self, AMQPMethod};
 use bytes::Bytes;
-use tokio::net::TcpStream;
 use tracing::info;
 use warpgate_common::{RabbitMqTargetAuth, SecretResolver, TargetRabbitMqOptions};
 use warpgate_tls::{ClientTlsStream, MaybeTlsStream, TlsMode};
+use warpgate_tunnel_client::BoxedStream;
 
 use crate::common::{OUR_CHANNEL_MAX, OUR_FRAME_MAX, OUR_HEARTBEAT};
 use crate::error::RabbitMqError;
 use crate::wire::{long_string, peer_properties, read_frame, write_frame};
 
 pub struct RabbitMqClient {
-    pub stream: MaybeTlsStream<TcpStream, ClientTlsStream<TcpStream>>,
+    pub stream: MaybeTlsStream<BoxedStream, ClientTlsStream<BoxedStream>>,
 }
 
 impl RabbitMqClient {
@@ -26,11 +26,10 @@ impl RabbitMqClient {
         target: &TargetRabbitMqOptions,
         vhost: &str,
         secrets: &dyn SecretResolver,
+        transport: BoxedStream,
     ) -> Result<Self, RabbitMqError> {
-        let tcp = TcpStream::connect((target.host.clone(), target.port)).await?;
-        tcp.set_nodelay(true)?;
-
-        let mut stream = MaybeTlsStream::<TcpStream, ClientTlsStream<TcpStream>>::new(tcp);
+        let mut stream =
+            MaybeTlsStream::<BoxedStream, ClientTlsStream<BoxedStream>>::new(transport);
 
         if target.tls.mode != TlsMode::Disabled {
             let client_config = Arc::new(target.tls.client_config()?);
@@ -294,10 +293,12 @@ mod tests {
                 ..Default::default()
             },
             default_vhost: None,
+            connect_via: None,
             idle_timeout: None,
         };
 
-        RabbitMqClient::connect(&options, "/my-vhost", &NoSecretBackends)
+        let transport = BoxedStream::new(tokio::net::TcpStream::connect(addr).await.unwrap());
+        RabbitMqClient::connect(&options, "/my-vhost", &NoSecretBackends, transport)
             .await
             .expect("handshake should succeed");
         server.await.unwrap();

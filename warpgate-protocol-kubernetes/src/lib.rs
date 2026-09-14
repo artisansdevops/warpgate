@@ -11,7 +11,8 @@ mod correlator;
 pub mod recording;
 mod server;
 mod session_handle;
-pub use server::bind_server;
+pub use server::auth::create_authenticated_client;
+pub use server::{bind_server, impersonation_headers_for_tunnel};
 
 pub const PROTOCOL_NAME: Protocol = Protocol::Kubernetes;
 

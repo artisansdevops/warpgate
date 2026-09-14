@@ -13,7 +13,7 @@ use tokio_util::codec::Framed;
 use tracing::{debug, error, info, info_span, warn};
 use url::Url;
 use warpgate_common::auth::AuthSelector;
-use warpgate_common::{Protocol, Secret, TargetRedisOptions, UserSessionId};
+use warpgate_common::{Protocol, Secret, TargetRedisOptions, UserSessionId, WarpgateError};
 use warpgate_common_http::ext::construct_external_url;
 use warpgate_core::{
     AdmittedTarget, ApprovedTarget, AuthOkPermit, DbAuthTransport, Services, WarpgateServerHandle,
@@ -250,8 +250,23 @@ impl<S: AsyncRead + AsyncWrite + Send + Unpin> RedisSession<S> {
         admitted: AdmittedTarget<TargetRedisOptions>,
     ) -> Result<(), RedisError> {
         let options = admitted.specific_target().options().clone();
-        let mut client = match RedisClient::connect(&options, &*self.services.secret_backends).await
-        {
+        // Directly, or through the target's `connect_via` tunnel
+        let transport = warpgate_tunnel_client::dial_target(
+            &options.host,
+            options.port,
+            options.connect_via.as_ref(),
+            &self.services,
+            Some(&admitted.user_info().username),
+        )
+        .await
+        .map_err(WarpgateError::from);
+        let connected = match transport {
+            Ok(transport) => {
+                RedisClient::connect(&options, &*self.services.secret_backends, transport).await
+            }
+            Err(error) => Err(error.into()),
+        };
+        let mut client = match connected {
             Err(error) => {
                 self.send_error("ERR Warpgate target connection failed")
                     .await?;

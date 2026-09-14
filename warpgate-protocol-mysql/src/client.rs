@@ -4,11 +4,10 @@ use bytes::Bytes;
 use rsa::pkcs8::DecodePublicKey;
 use rsa::{Oaep, PublicKey};
 use sha1::Sha1;
-use tokio::net::TcpStream;
 use tracing::{debug, info};
 use warpgate_common::helpers::rng::get_crypto_rng;
 use warpgate_common::{SecretResolver, TargetMySqlOptions, WarpgateError};
-use warpgate_core::{AdmittedTarget, DATABASE_TARGET_CONNECT_TIMEOUT};
+use warpgate_core::{AdmittedTarget, DATABASE_TARGET_CONNECT_TIMEOUT, Services};
 use warpgate_database_protocols::io::Decode;
 use warpgate_database_protocols::mysql::protocol::Capabilities;
 use warpgate_database_protocols::mysql::protocol::auth::AuthPlugin;
@@ -17,13 +16,14 @@ use warpgate_database_protocols::mysql::protocol::connect::{
 };
 use warpgate_database_protocols::mysql::protocol::response::ErrPacket;
 use warpgate_tls::{ClientTlsStream, TlsCryptoLevel, TlsMode};
+use warpgate_tunnel_client::BoxedStream;
 
 use crate::common::{compute_auth_challenge_response, compute_sha2_auth_challenge_response};
 use crate::error::MySqlError;
 use crate::stream::MySqlStream;
 
 pub struct MySqlClient {
-    pub stream: MySqlStream<TcpStream, ClientTlsStream<TcpStream>>,
+    pub stream: MySqlStream<BoxedStream, ClientTlsStream<BoxedStream>>,
     /// Negotiated with the target. A subset of what the client negotiated with
     /// us, except for `SSL`, which is settled per target connection and says
     /// nothing about the client's.
@@ -41,12 +41,12 @@ impl MySqlClient {
     pub async fn connect(
         approved: AdmittedTarget<TargetMySqlOptions>,
         options: ConnectionOptions,
-        secrets: &dyn SecretResolver,
+        services: &Services,
         aws_crypto_level: TlsCryptoLevel,
     ) -> Result<Self, MySqlError> {
         tokio::time::timeout(
             DATABASE_TARGET_CONNECT_TIMEOUT,
-            Self::connect_unbounded(approved, options, secrets, aws_crypto_level),
+            Self::connect_unbounded(approved, options, services, aws_crypto_level),
         )
         .await
         .map_err(|_| std::io::Error::from(std::io::ErrorKind::TimedOut))?
@@ -55,12 +55,21 @@ impl MySqlClient {
     async fn connect_unbounded(
         approved: AdmittedTarget<TargetMySqlOptions>,
         mut options: ConnectionOptions,
-        secrets: &dyn SecretResolver,
+        services: &Services,
         aws_crypto_level: TlsCryptoLevel,
     ) -> Result<Self, MySqlError> {
+        let secrets: &dyn SecretResolver = &*services.secret_backends;
         let target = approved.specific_target().options().clone();
-        let stream = TcpStream::connect((target.host.clone(), target.port)).await?;
-        stream.set_nodelay(true)?;
+        // Directly, or through the target's `connect_via` tunnel
+        let stream = warpgate_tunnel_client::dial_target(
+            &target.host,
+            target.port,
+            target.connect_via.as_ref(),
+            services,
+            Some(&approved.user_info().username),
+        )
+        .await
+        .map_err(WarpgateError::from)?;
 
         let mut stream = MySqlStream::new(stream);
 
@@ -281,7 +290,7 @@ fn auth_response(
 /// RSA with a public key requested from the server
 /// https://dev.mysql.com/doc/dev/mysql-server/latest/page_caching_sha2_authentication_exchanges.html
 async fn caching_sha2_full_auth(
-    stream: &mut MySqlStream<TcpStream, ClientTlsStream<TcpStream>>,
+    stream: &mut MySqlStream<BoxedStream, ClientTlsStream<BoxedStream>>,
     nonce: &[u8],
     password: &str,
     tls_mode: TlsMode,

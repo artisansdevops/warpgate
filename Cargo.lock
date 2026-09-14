@@ -10582,6 +10582,7 @@ dependencies = [
  "warpgate-protocol-rdp",
  "warpgate-protocol-redis",
  "warpgate-protocol-ssh",
+ "warpgate-protocol-tcp",
  "warpgate-protocol-vnc",
  "warpgate-tls",
  "yaml_serde",
@@ -11097,6 +11098,7 @@ dependencies = [
  "warpgate-core",
  "warpgate-database-protocols",
  "warpgate-tls",
+ "warpgate-tunnel-client",
  "webpki",
 ]
 
@@ -11127,6 +11129,7 @@ dependencies = [
  "warpgate-core",
  "warpgate-db-entities",
  "warpgate-tls",
+ "warpgate-tunnel-client",
 ]
 
 [[package]]
@@ -11152,6 +11155,7 @@ dependencies = [
  "warpgate-common-http",
  "warpgate-core",
  "warpgate-tls",
+ "warpgate-tunnel-client",
 ]
 
 [[package]]
@@ -11217,6 +11221,7 @@ dependencies = [
  "warpgate-common-http",
  "warpgate-core",
  "warpgate-tls",
+ "warpgate-tunnel-client",
 ]
 
 [[package]]
@@ -11253,6 +11258,21 @@ dependencies = [
  "warpgate-db-migrations",
  "warpgate-tls",
  "zeroize",
+]
+
+[[package]]
+name = "warpgate-protocol-tcp"
+version = "0.28.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "futures",
+ "tokio",
+ "tracing",
+ "warpgate-common",
+ "warpgate-core",
+ "warpgate-tls",
+ "warpgate-tunnel-client",
 ]
 
 [[package]]
@@ -11313,6 +11333,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "warpgate-ssh-client"
+version = "0.28.0"
+dependencies = [
+ "anyhow",
+ "russh",
+ "sea-orm",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+ "warpgate-common",
+ "warpgate-core",
+ "warpgate-db-entities",
+ "warpgate-protocol-ssh",
+]
+
+[[package]]
 name = "warpgate-sso"
 version = "0.32.0"
 dependencies = [
@@ -11357,6 +11394,27 @@ dependencies = [
  "warpgate-ca",
  "webpki",
  "x509-parser",
+]
+
+[[package]]
+name = "warpgate-tunnel-client"
+version = "0.28.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "futures",
+ "reqwest",
+ "reqwest-websocket",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "url",
+ "uuid",
+ "warpgate-common",
+ "warpgate-core",
+ "warpgate-protocol-kubernetes",
+ "warpgate-ssh-client",
 ]
 
 [[package]]

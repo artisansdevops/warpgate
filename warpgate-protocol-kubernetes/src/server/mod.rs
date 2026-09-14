@@ -19,6 +19,7 @@ use warpgate_tls::{
 use crate::correlator::RequestCorrelator;
 use crate::server::client_certs::{certificate_capturing_acceptor, client_certificate_extension};
 use crate::server::handlers::handle_api_request;
+pub use crate::server::handlers::impersonation_headers_for_tunnel;
 
 pub mod auth;
 mod client_certs;

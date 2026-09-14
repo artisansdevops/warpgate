@@ -759,7 +759,8 @@ impl RemoteClient {
     }
 }
 
-fn preferred_algos(level: SshCryptoLevel) -> Preferred {
+/// The algorithms to offer a target at `level`
+pub fn preferred_algos(level: SshCryptoLevel) -> Preferred {
     if level == SshCryptoLevel::PostQuantumOnly {
         return post_quantum_only_algorithms();
     }
