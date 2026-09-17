@@ -392,27 +392,50 @@
                             target.options.kind === 'Postgres'}
                             <Section title="Connection" id="connection">
                                 <div class="row">
-                                    <div class="col-8">
-                                        <FormGroup floating label="Target host">
+                                    <div
+                                        class="col-{target.options.connectVia
+                                            ? 12
+                                            : 8}"
+                                    >
+                                        <FormGroup
+                                            floating
+                                            label={target.options.connectVia
+                                                ? 'TLS server name (optional)'
+                                                : 'Target host'}
+                                        >
                                             <input
                                                 class="form-control"
                                                 bind:value={target.options.host}
                                             >
                                         </FormGroup>
                                     </div>
-                                    <div class="col-4">
-                                        <FormGroup floating label="Target port">
-                                            <input
-                                                class="form-control"
-                                                type="number"
-                                                bind:value={target.options.port}
-                                                min="1"
-                                                max="65535"
-                                                step="1"
+                                    {#if !target.options.connectVia}
+                                        <div class="col-4">
+                                            <FormGroup
+                                                floating
+                                                label="Target port"
                                             >
-                                        </FormGroup>
-                                    </div>
+                                                <input
+                                                    class="form-control"
+                                                    type="number"
+                                                    bind:value={target.options
+                                                        .port}
+                                                    min="1"
+                                                    max="65535"
+                                                    step="1"
+                                                >
+                                            </FormGroup>
+                                        </div>
+                                    {/if}
                                 </div>
+                                {#if target.options.connectVia}
+                                    <p class="text-muted small">
+                                        Connecting through the tunnel configured
+                                        below - this host is only used as the
+                                        TLS server name when TLS is enabled, and
+                                        the target port has no effect.
+                                    </p>
+                                {/if}
 
                                 <TlsConfiguration
                                     bind:value={target.options.tls}
@@ -479,27 +502,50 @@
                         {#if target.options.kind === 'Redis'}
                             <Section title="Connection" id="connection">
                                 <div class="row">
-                                    <div class="col-8">
-                                        <FormGroup floating label="Target host">
+                                    <div
+                                        class="col-{target.options.connectVia
+                                            ? 12
+                                            : 8}"
+                                    >
+                                        <FormGroup
+                                            floating
+                                            label={target.options.connectVia
+                                                ? 'TLS server name (optional)'
+                                                : 'Target host'}
+                                        >
                                             <input
                                                 class="form-control"
                                                 bind:value={target.options.host}
                                             >
                                         </FormGroup>
                                     </div>
-                                    <div class="col-4">
-                                        <FormGroup floating label="Target port">
-                                            <input
-                                                class="form-control"
-                                                type="number"
-                                                bind:value={target.options.port}
-                                                min="1"
-                                                max="65535"
-                                                step="1"
+                                    {#if !target.options.connectVia}
+                                        <div class="col-4">
+                                            <FormGroup
+                                                floating
+                                                label="Target port"
                                             >
-                                        </FormGroup>
-                                    </div>
+                                                <input
+                                                    class="form-control"
+                                                    type="number"
+                                                    bind:value={target.options
+                                                        .port}
+                                                    min="1"
+                                                    max="65535"
+                                                    step="1"
+                                                >
+                                            </FormGroup>
+                                        </div>
+                                    {/if}
                                 </div>
+                                {#if target.options.connectVia}
+                                    <p class="text-muted small">
+                                        Connecting through the tunnel configured
+                                        below - this host is only used as the
+                                        TLS server name when TLS is enabled, and
+                                        the target port has no effect.
+                                    </p>
+                                {/if}
 
                                 <FormGroup
                                     floating
@@ -656,27 +702,50 @@
                         {#if target.options.kind === 'RabbitMq'}
                             <Section title="Connection" id="connection">
                                 <div class="row">
-                                    <div class="col-8">
-                                        <FormGroup floating label="Target host">
+                                    <div
+                                        class="col-{target.options.connectVia
+                                            ? 12
+                                            : 8}"
+                                    >
+                                        <FormGroup
+                                            floating
+                                            label={target.options.connectVia
+                                                ? 'TLS server name (optional)'
+                                                : 'Target host'}
+                                        >
                                             <input
                                                 class="form-control"
                                                 bind:value={target.options.host}
                                             >
                                         </FormGroup>
                                     </div>
-                                    <div class="col-4">
-                                        <FormGroup floating label="Target port">
-                                            <input
-                                                class="form-control"
-                                                type="number"
-                                                bind:value={target.options.port}
-                                                min="1"
-                                                max="65535"
-                                                step="1"
+                                    {#if !target.options.connectVia}
+                                        <div class="col-4">
+                                            <FormGroup
+                                                floating
+                                                label="Target port"
                                             >
-                                        </FormGroup>
-                                    </div>
+                                                <input
+                                                    class="form-control"
+                                                    type="number"
+                                                    bind:value={target.options
+                                                        .port}
+                                                    min="1"
+                                                    max="65535"
+                                                    step="1"
+                                                >
+                                            </FormGroup>
+                                        </div>
+                                    {/if}
                                 </div>
+                                {#if target.options.connectVia}
+                                    <p class="text-muted small">
+                                        Connecting through the tunnel configured
+                                        below - this host is only used as the
+                                        TLS server name when TLS is enabled, and
+                                        the target port has no effect.
+                                    </p>
+                                {/if}
 
                                 <FormGroup
                                     floating
@@ -729,27 +798,50 @@
                         {#if target.options.kind === 'Tcp'}
                             <Section title="Connection" id="connection">
                                 <div class="row">
-                                    <div class="col-8">
-                                        <FormGroup floating label="Target host">
+                                    <div
+                                        class="col-{target.options.connectVia
+                                            ? 12
+                                            : 8}"
+                                    >
+                                        <FormGroup
+                                            floating
+                                            label={target.options.connectVia
+                                                ? 'TLS server name (optional)'
+                                                : 'Target host'}
+                                        >
                                             <input
                                                 class="form-control"
                                                 bind:value={target.options.host}
                                             >
                                         </FormGroup>
                                     </div>
-                                    <div class="col-4">
-                                        <FormGroup floating label="Target port">
-                                            <input
-                                                class="form-control"
-                                                type="number"
-                                                bind:value={target.options.port}
-                                                min="1"
-                                                max="65535"
-                                                step="1"
+                                    {#if !target.options.connectVia}
+                                        <div class="col-4">
+                                            <FormGroup
+                                                floating
+                                                label="Target port"
                                             >
-                                        </FormGroup>
-                                    </div>
+                                                <input
+                                                    class="form-control"
+                                                    type="number"
+                                                    bind:value={target.options
+                                                        .port}
+                                                    min="1"
+                                                    max="65535"
+                                                    step="1"
+                                                >
+                                            </FormGroup>
+                                        </div>
+                                    {/if}
                                 </div>
+                                {#if target.options.connectVia}
+                                    <p class="text-muted small">
+                                        Connecting through the tunnel configured
+                                        below - this host is only used as the
+                                        TLS server name when TLS is enabled, and
+                                        the target port has no effect.
+                                    </p>
+                                {/if}
 
                                 <TlsConfiguration
                                     bind:value={target.options.tls}
