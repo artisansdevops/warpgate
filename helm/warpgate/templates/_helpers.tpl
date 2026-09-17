@@ -179,6 +179,9 @@ expanded from the container's environment.
 {{- with .Values.setup.redis }}
 - --redis-port={{ . }}
 {{- end }}
+{{- with .Values.setup.rabbitmq }}
+- --rabbitmq-port={{ . }}
+{{- end }}
 {{- with .Values.setup.kubernetes }}
 - --kubernetes-port={{ . }}
 {{- end }}
