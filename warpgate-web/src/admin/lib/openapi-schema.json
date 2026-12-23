@@ -6155,6 +6155,71 @@
           }
         }
       },
+      "ConnectVia": {
+        "type": "object",
+        "description": "Where a target's `connect_via` reaches its backend through another\ntarget's connection, instead of a direct TCP connection.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ConnectVia_KubernetesTunnelOptions"
+          },
+          {
+            "$ref": "#/components/schemas/ConnectVia_SshTunnelOptions"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "Kubernetes": "#/components/schemas/ConnectVia_KubernetesTunnelOptions",
+            "Ssh": "#/components/schemas/ConnectVia_SshTunnelOptions"
+          }
+        }
+      },
+      "ConnectVia_KubernetesTunnelOptions": {
+        "description": "Where a target's `connect_via` reaches its backend through another\ntarget's connection, instead of a direct TCP connection.",
+        "allOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "Kubernetes"
+                ],
+                "example": "Kubernetes"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/KubernetesTunnelOptions"
+          }
+        ]
+      },
+      "ConnectVia_SshTunnelOptions": {
+        "description": "Where a target's `connect_via` reaches its backend through another\ntarget's connection, instead of a direct TCP connection.",
+        "allOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "Ssh"
+                ],
+                "example": "Ssh"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/SshTunnelOptions"
+          }
+        ]
+      },
       "ConnectionSecurity": {
         "type": "object",
         "title": "ConnectionSecurity",
@@ -8130,7 +8195,8 @@
           "Vnc",
           "Rdp",
           "Redis",
-          "RabbitMq"
+          "RabbitMq",
+          "Tcp"
         ]
       },
       "Provider": {

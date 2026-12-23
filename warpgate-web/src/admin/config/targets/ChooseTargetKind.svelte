@@ -50,7 +50,6 @@
             experimental: true,
         },
         {
-            name: 'TCP',
             value: TargetKind.Tcp,
             description:
                 'Relay any raw TCP-based protocol with no dedicated support above',

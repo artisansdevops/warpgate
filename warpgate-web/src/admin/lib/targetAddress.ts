@@ -14,6 +14,8 @@ export const DEFAULT_PORTS: { [K in PortKind]: number } = {
     Vnc: 5900,
     Redis: 6379,
     RabbitMq: 5672,
+    // Raw TCP has no default port, so it is always shown
+    Tcp: 0,
 }
 
 function hostPort({ kind, host, port }: OptionsOf<PortKind>): string {
@@ -33,6 +35,7 @@ const ADDRESS: { [K in TargetKindName]: (_: OptionsOf<K>) => string } = {
     Vnc: hostPort,
     Redis: hostPort,
     RabbitMq: hostPort,
+    Tcp: hostPort,
 }
 
 export function targetAddress(options: TargetOptions): string {

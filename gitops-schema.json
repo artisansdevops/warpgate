@@ -19,6 +19,39 @@
       ],
       "type": "string"
     },
+    "ConnectVia": {
+      "description": "Where a target's `connect_via` reaches its backend through another\ntarget's connection, instead of a direct TCP connection.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/KubernetesTunnelOptions",
+          "properties": {
+            "kind": {
+              "const": "kubernetes",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        {
+          "$ref": "#/$defs/SshTunnelOptions",
+          "properties": {
+            "kind": {
+              "const": "ssh",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      ]
+    },
     "DatabaseTargetAuth": {
       "oneOf": [
         {
@@ -164,6 +197,34 @@
       },
       "required": [
         "token"
+      ],
+      "type": "object"
+    },
+    "KubernetesTunnelOptions": {
+      "description": "Reaches a backend by port-forwarding through another (`Kubernetes`-kind)\ntarget's cluster API connection, resolving `service`/`port` to a live\nbacking pod at dial time — like `kubectl port-forward svc/x` does\nclient-side — instead of requiring Warpgate to have direct network\nreachability to the backend.",
+      "properties": {
+        "kubernetes_target_id": {
+          "description": "The id of the `Kubernetes`-kind target whose cluster URL, auth and\nimpersonation settings are reused to open the port-forward.",
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "port": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "service": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kubernetes_target_id",
+        "namespace",
+        "service",
+        "port"
       ],
       "type": "object"
     },
@@ -537,6 +598,30 @@
       },
       "type": "object"
     },
+    "SshTunnelOptions": {
+      "description": "Reaches a backend by opening an SSH `direct-tcpip` channel (the same\nprimitive `ssh -L` uses) through another (`Ssh`-kind) target's connection\n— including through that target's own `jump_host` chain, if it has one —\ninstead of requiring Warpgate to have direct network reachability to the\nbackend. `host`/`port` are resolved from the SSH target's side, e.g. a\nservice bound to `127.0.0.1` on a VM only reachable by SSHing into it.",
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ssh_target_id": {
+          "description": "The id of the `Ssh`-kind target whose host/auth (and jump chain, if\nany) are reused to open the tunnel.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ssh_target_id",
+        "host",
+        "port"
+      ],
+      "type": "object"
+    },
     "TargetGroupSpec": {
       "properties": {
         "color": {
@@ -646,6 +731,17 @@
             "kind": "password",
             "password": ""
           }
+        },
+        "connect_via": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectVia"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "default_database_name": {
           "default": null,
@@ -790,6 +886,18 @@
             "rabbitmq"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "tcp": {
+              "$ref": "#/$defs/TargetTcpOptions"
+            }
+          },
+          "required": [
+            "tcp"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -801,6 +909,17 @@
             "kind": "password",
             "password": ""
           }
+        },
+        "connect_via": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectVia"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "default_database_name": {
           "default": null,
@@ -855,6 +974,17 @@
             "kind": "password",
             "password": ""
           }
+        },
+        "connect_via": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectVia"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "default_vhost": {
           "default": null,
@@ -978,6 +1108,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/RedisTargetAuth"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "connect_via": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectVia"
             },
             {
               "type": "null"
@@ -1200,6 +1341,57 @@
         "spec"
       ],
       "type": "object"
+    },
+    "TargetTcpOptions": {
+      "description": "A raw byte-relay target for protocols with no dedicated Warpgate support\n(arbitrary databases, message brokers, custom application protocols). No\napplication-level auth: whatever the protocol running over the connection\ndoes for authentication happens end-to-end between the client and the\nbackend, opaque to Warpgate.\n\nUnlike every other protocol, raw TCP has no in-band way to select which\ntarget a connection is for (no AUTH selector like Redis, no username\nscheme like MySQL/Postgres) - so each `Tcp` target binds its own dedicated\nlisten address rather than sharing one listener with other `Tcp` targets.\nAdding or editing a target's listen address currently requires a Warpgate\nrestart to take effect.",
+      "properties": {
+        "connect_via": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectVia"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "host": {
+          "default": "",
+          "description": "Used only as the TLS server name when `tls` is enabled and `connect_via`\nis unset; otherwise purely descriptive.",
+          "type": "string"
+        },
+        "listen_address": {
+          "default": "0.0.0.0",
+          "type": "string"
+        },
+        "listen_port": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "port": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tls": {
+          "$ref": "#/$defs/Tls",
+          "default": {
+            "crypto_level": "normal",
+            "mode": "preferred",
+            "verify": true
+          }
+        }
+      },
+      "required": [
+        "port",
+        "listen_port"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
     },
     "TargetVncOptions": {
       "properties": {

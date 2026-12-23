@@ -16,7 +16,9 @@
     }> {
         const targets = await api.getTargets()
         return {
-            kubernetes: targets.filter(t => t.options.kind === TargetKind.Kubernetes),
+            kubernetes: targets.filter(
+                t => t.options.kind === TargetKind.Kubernetes,
+            ),
             ssh: targets.filter(t => t.options.kind === TargetKind.Ssh),
         }
     }
@@ -43,17 +45,18 @@
 
 <h5 class="mt-3">Tunnel</h5>
 <p class="text-muted small">
-    Reach a backend Warpgate has no direct network path to by tunneling
-    through another target's own connection instead of connecting to the
-    host/port above directly - a Kubernetes target's port-forward API, or an
-    SSH target's <code>direct-tcpip</code> channel (the same primitive
+    Reach a backend Warpgate has no direct network path to by tunneling through
+    another target's own connection instead of connecting to the host/port above
+    directly - a Kubernetes target's port-forward API, or an SSH target's
+    <code>direct-tcpip</code> channel (the same primitive
     <code>ssh -L</code> uses, including through that target's own jump-host
     chain, if it has one).
 </p>
 
 <Loadable promise={loadTunnelTargets()}>
     {#snippet children(tunnelTargets)}
-        {@const hasAnyTargets = tunnelTargets.kubernetes.length > 0 || tunnelTargets.ssh.length > 0}
+        {@const hasAnyTargets =
+            tunnelTargets.kubernetes.length > 0 || tunnelTargets.ssh.length > 0}
 
         <label for="connectViaEnabled" class="d-flex align-items-center mb-2">
             <Input
@@ -151,9 +154,14 @@
                 </div>
             {:else}
                 <FormGroup floating label="SSH target">
-                    <select class="form-control" bind:value={connectVia.sshTargetId}>
+                    <select
+                        class="form-control"
+                        bind:value={connectVia.sshTargetId}
+                    >
                         {#each tunnelTargets.ssh as sshTarget (sshTarget.id)}
-                            <option value={sshTarget.id}>{sshTarget.name}</option>
+                            <option value={sshTarget.id}>
+                                {sshTarget.name}
+                            </option>
                         {/each}
                     </select>
                 </FormGroup>
@@ -164,7 +172,10 @@
 
                 <div class="row">
                     <div class="col-8">
-                        <FormGroup floating label="Host (as reached from the SSH target)">
+                        <FormGroup
+                            floating
+                            label="Host (as reached from the SSH target)"
+                        >
                             <input
                                 class="form-control"
                                 bind:value={connectVia.host}
