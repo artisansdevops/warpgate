@@ -233,7 +233,13 @@ impl<S: AsyncRead + AsyncWrite + Send + Unpin> RabbitMqSession<S> {
         };
         let vhost = open.virtual_host.as_str().to_owned();
 
-        let mut client = match RabbitMqClient::connect(&options, &vhost).await {
+        let mut client = match RabbitMqClient::connect(
+            &options,
+            &vhost,
+            &*self.services.secret_backends,
+        )
+        .await
+        {
             Err(error) => {
                 self.send_close(541, "INTERNAL_ERROR - Warpgate target connection failed")
                     .await?;

@@ -16,8 +16,8 @@ use warpgate_common::helpers::fs::{secure_directory, secure_file};
 use warpgate_common::version::{repository_file_url, warpgate_version};
 use warpgate_common::{
     GlobalParams, HttpConfig, KubernetesConfig, ListenEndpoint, MySqlConfig, PostgresConfig,
-    RabbitMqConfig, RdpConfig, RedisConfig, RoleId, Secret, SshConfig, SshHostKeyVerificationMode, VncConfig,
-    WarpgateConfig, WarpgateConfigStore,
+    RabbitMqConfig, RdpConfig, RedisConfig, RoleId, Secret, SshConfig, SshHostKeyVerificationMode,
+    VncConfig, WarpgateConfig, WarpgateConfigStore,
 };
 use warpgate_core::consts::{BUILTIN_ADMIN_ROLE_NAME, BUILTIN_ADMIN_USERNAME};
 use warpgate_core::db::{connect_to_db_and_migrate, sqlite_url};

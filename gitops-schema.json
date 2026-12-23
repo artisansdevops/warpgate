@@ -196,6 +196,24 @@
       ],
       "type": "string"
     },
+    "RabbitMqTargetAuth": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/DatabaseTargetPasswordAuth",
+          "properties": {
+            "kind": {
+              "const": "password",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      ]
+    },
     "RdpTargetAuth": {
       "oneOf": [
         {
@@ -760,6 +778,18 @@
             "redis"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "rabbitmq": {
+              "$ref": "#/$defs/TargetRabbitMqOptions"
+            }
+          },
+          "required": [
+            "rabbitmq"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -811,6 +841,57 @@
         },
         "username": {
           "default": "root",
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "TargetRabbitMqOptions": {
+      "properties": {
+        "auth": {
+          "$ref": "#/$defs/RabbitMqTargetAuth",
+          "default": {
+            "kind": "password",
+            "password": ""
+          }
+        },
+        "default_vhost": {
+          "default": null,
+          "description": "Virtual host used purely for connection examples shown to the user - the\nclient's own `Connection.Open` virtual-host is always forwarded to the\ntarget as-is, same as `default_database_name` on the SQL targets does not\nrestrict which database a client may select.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "host": {
+          "default": "",
+          "type": "string"
+        },
+        "idle_timeout": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "port": {
+          "default": 5672,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tls": {
+          "$ref": "#/$defs/Tls",
+          "default": {
+            "crypto_level": "normal",
+            "mode": "preferred",
+            "verify": true
+          }
+        },
+        "username": {
+          "default": "guest",
           "type": "string"
         }
       },

@@ -6,8 +6,8 @@ use amq_protocol::protocol::connection::{self, AMQPMethod};
 use bytes::Bytes;
 use tokio::net::TcpStream;
 use tracing::info;
-use warpgate_common::{RabbitMqTargetAuth, TargetRabbitMqOptions, WarpgateError};
-use warpgate_tls::{ClientTlsStream, MaybeTlsStream, TlsMode, configure_tls_connector};
+use warpgate_common::{RabbitMqTargetAuth, SecretResolver, TargetRabbitMqOptions};
+use warpgate_tls::{ClientTlsStream, MaybeTlsStream, TlsMode};
 
 use crate::common::{OUR_CHANNEL_MAX, OUR_FRAME_MAX, OUR_HEARTBEAT};
 use crate::error::RabbitMqError;
@@ -25,6 +25,7 @@ impl RabbitMqClient {
     pub async fn connect(
         target: &TargetRabbitMqOptions,
         vhost: &str,
+        secrets: &dyn SecretResolver,
     ) -> Result<Self, RabbitMqError> {
         let tcp = TcpStream::connect((target.host.clone(), target.port)).await?;
         tcp.set_nodelay(true)?;
@@ -32,12 +33,7 @@ impl RabbitMqClient {
         let mut stream = MaybeTlsStream::<TcpStream, ClientTlsStream<TcpStream>>::new(tcp);
 
         if target.tls.mode != TlsMode::Disabled {
-            let accept_invalid_certs = !target.tls.verify;
-            let accept_invalid_hostname = false; // CA + hostname verification
-            let client_config = Arc::new(
-                configure_tls_connector(accept_invalid_certs, accept_invalid_hostname, None)
-                    .await?,
-            );
+            let client_config = Arc::new(target.tls.client_config()?);
             let domain = target
                 .host
                 .clone()
@@ -69,8 +65,8 @@ impl RabbitMqClient {
         let RabbitMqTargetAuth::Password(auth) = &target.auth;
         let password = auth
             .password
-            .reveal()
-            .map_err(WarpgateError::from)?
+            .resolve(secrets)
+            .await?
             .expose_secret()
             .clone();
 
@@ -185,11 +181,26 @@ fn negotiate_tune(target: &connection::Tune) -> (u16, u32, u16) {
 mod tests {
     use amq_protocol::types::FieldTable;
     use tokio::net::TcpListener;
-    use warpgate_common::{DatabaseTargetPasswordAuth, StoredSecret, Tls};
+    use warpgate_common::{
+        DatabaseTargetPasswordAuth, MaybeSecretRef, Secret, SecretError, SecretRef, StoredSecret,
+        Tls,
+    };
     use warpgate_tls::TlsMode;
 
     use super::*;
     use crate::wire::{long_string, read_frame, read_header, write_frame};
+
+    /// The test target's password is inline, so no reference is ever resolved.
+    struct NoSecretBackends;
+
+    #[async_trait::async_trait]
+    impl SecretResolver for NoSecretBackends {
+        async fn resolve(&self, reference: &SecretRef) -> Result<Secret<String>, SecretError> {
+            Err(SecretError::BackendNotConfigured {
+                backend: reference.backend.clone(),
+            })
+        }
+    }
 
     /// Drives `RabbitMqClient::connect` against a hand-scripted TCP listener
     /// playing the real broker's side of the handshake, exercising the wire
@@ -276,17 +287,17 @@ mod tests {
             port: addr.port(),
             username: "myuser".to_owned(),
             auth: RabbitMqTargetAuth::Password(DatabaseTargetPasswordAuth {
-                password: StoredSecret::from("mypass".to_owned()),
+                password: MaybeSecretRef::Inline(StoredSecret::from("mypass".to_owned())),
             }),
             tls: Tls {
                 mode: TlsMode::Disabled,
-                verify: true,
+                ..Default::default()
             },
             default_vhost: None,
             idle_timeout: None,
         };
 
-        RabbitMqClient::connect(&options, "/my-vhost")
+        RabbitMqClient::connect(&options, "/my-vhost", &NoSecretBackends)
             .await
             .expect("handshake should succeed");
         server.await.unwrap();

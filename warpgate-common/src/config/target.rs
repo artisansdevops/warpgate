@@ -15,9 +15,8 @@ use warpgate_tls::{
 use super::defaults::{
     _default_empty_string, _default_empty_vec, _default_mysql_port,
     _default_postgres_idle_timeout_str, _default_postgres_port, _default_rabbitmq_port,
-    _default_rabbitmq_username, _default_rdp_port,
-    _default_redis_port, _default_ssh_ca_mount, _default_ssh_port, _default_username,
-    _default_vnc_port,
+    _default_rabbitmq_username, _default_rdp_port, _default_redis_port, _default_ssh_ca_mount,
+    _default_ssh_port, _default_username, _default_vnc_port,
 };
 use crate::secrets::{MaybeSecretRef, SecretRef, StoredSecrets};
 use crate::{

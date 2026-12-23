@@ -8101,7 +8101,8 @@
           "Kubernetes",
           "Vnc",
           "Rdp",
-          "Redis"
+          "Redis",
+          "RabbitMq"
         ]
       },
       "Provider": {
@@ -8175,6 +8176,42 @@
             "type": "string"
           }
         }
+      },
+      "RabbitMqTargetAuth": {
+        "type": "object",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RabbitMqTargetAuth_DatabaseTargetPasswordAuth"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "Password": "#/components/schemas/RabbitMqTargetAuth_DatabaseTargetPasswordAuth"
+          }
+        }
+      },
+      "RabbitMqTargetAuth_DatabaseTargetPasswordAuth": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "Password"
+                ],
+                "example": "Password"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/DatabaseTargetPasswordAuth"
+          }
+        ]
       },
       "RdpTargetAuth": {
         "type": "object",
